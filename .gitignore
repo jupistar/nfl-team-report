@@ -1,0 +1,9 @@
+# The data comes from nflverse and is never committed
+*.csv
+*.csv.gz
+*.part
+
+# Report output
+team_report_*.txt
+
+__pycache__/
