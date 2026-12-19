@@ -1,0 +1,11 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/qb/:year/:week/anya.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/qb/:year/:week/anya.gif
+  Cache-Control: public, max-age=31536000, immutable
