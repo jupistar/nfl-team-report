@@ -1,4 +1,4 @@
-"""Helpers shared by nfl_extract.py and nfl_team_report.py.
+"""Local inputs, output paths and formatting for NFL reports.
 
 Standard library only; runs on Python 3.9 or newer.
 """
@@ -20,16 +20,13 @@ import gzip
 import math
 import os
 import re
-import shutil
+from pathlib import Path
 import sys
-import urllib.error
-import urllib.request
 from decimal import ROUND_HALF_UP, Decimal
 
-PBP_URL = ("https://github.com/nflverse/nflverse-data/releases/download/"
-           "pbp/play_by_play_{season}.csv.gz")
-FTN_URL = ("https://github.com/nflverse/nflverse-data/releases/download/"
-           "ftn_charting/ftn_charting_{season}.csv")
+ROOT = Path(__file__).resolve().parents[1]
+DATASETS = ROOT / "datasets"
+OUTPUT = ROOT.parents[1] / "temp" / "nfl"
 FTN_FIRST_SEASON = 2022
 MAX_WEEK = 22
 
@@ -70,14 +67,14 @@ def parse_args(description):
                              'e.g. "1:5,7,9" (default: every week)')
     parser.add_argument("--season", type=int, default=current_season(),
                         help="season (default: %(default)s)")
-    parser.add_argument("--data-dir", default=".",
-                        help="folder holding the nflverse files (default: the current folder)")
+    parser.add_argument("--data-dir", default=None,
+                        help="folder holding the nflverse files (default: datasets/SEASON)")
     parser.add_argument("--out-dir",
-                        help="folder for the output (default: the data folder)")
+                        help="folder for the output (default: temp/nfl/SEASON/team/TEAM)")
     parser.add_argument("--include-post", action="store_true",
                         help="include postseason games (default: regular season only)")
     parser.add_argument("--download", action="store_true",
-                        help="download any missing data files from nflverse first")
+                        help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     args.team = check_team(args.team)
@@ -85,14 +82,16 @@ def parse_args(description):
     if args.season < FTN_FIRST_SEASON:
         fail("FTN charting data exists from %d onward, and both scripts need it, so they can't "
              "run on %d." % (FTN_FIRST_SEASON, args.season))
+    if args.download:
+        parser.error("Run update_data.py --season %d --ftn separately." % args.season)
+    if args.data_dir is None:
+        args.data_dir = str(DATASETS / str(args.season))
     if args.out_dir is None:
-        args.out_dir = args.data_dir
+        args.out_dir = str(OUTPUT / str(args.season) / "team" / args.team)
     if not os.path.isdir(args.data_dir):
-        if not args.download:
-            fail("data folder not found: " + args.data_dir)
-        os.makedirs(args.data_dir)
-    if not os.path.isdir(args.out_dir):
-        fail("output folder not found: " + args.out_dir)
+        fail("data folder not found: %s. Run update_data.py --season %d --ftn." %
+             (args.data_dir, args.season))
+    os.makedirs(args.out_dir, exist_ok=True)
     # A player name the console can't show shouldn't stop the run
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -144,62 +143,25 @@ def postseason_hint(args):
     return " (postseason games are left out unless you add --include-post)"
 
 
-def find_pbp(data_dir, season, download):
-    """Path of play_by_play_<season>.csv or .csv.gz; the newer one when both are there."""
-    base = os.path.join(data_dir, "play_by_play_%d.csv" % season)
-    found = [path for path in (base, base + ".gz") if os.path.isfile(path)]
+def local_file(folder, name, season, ftn=False):
+    path = os.path.join(folder, name)
+    found = [p for p in (path, path + ".gz") if os.path.isfile(p)]
     if found:
         return max(found, key=os.path.getmtime)
-    url = PBP_URL.format(season=season)
-    if download:
-        return fetch(url, base + ".gz")
-    fail("play-by-play file not found: %s (or .csv.gz)\n"
-         "Download it from %s into that folder, or run again with --download." % (base, url))
+    fail(f"Missing {path} or .gz. Run update_data.py --season {season}" + (" --ftn" if ftn else ""))
 
 
-def find_ftn(data_dir, season, download):
-    """Path of ftn_charting_<season>.csv."""
-    path = os.path.join(data_dir, "ftn_charting_%d.csv" % season)
-    if os.path.isfile(path):
-        return path
-    url = FTN_URL.format(season=season)
-    if download:
-        return fetch(url, path)
-    fail("FTN charting file not found: %s\n"
-         "Download it from %s into that folder, or run again with --download.\n"
-         "(FTN charting data exists from %d onward.)" % (path, url, FTN_FIRST_SEASON))
+def find_pbp(data_dir, season):
+    return local_file(data_dir, f"play_by_play_{season}.csv", season)
 
 
-def fetch(url, path):
-    """Download url to path. A partial download never takes the real file's name."""
-    print("Downloading " + url)
-    partial = path + ".part"
-    try:
-        with urllib.request.urlopen(url, timeout=120) as response, open(partial, "wb") as out:
-            shutil.copyfileobj(response, out)
-    except urllib.error.HTTPError as exc:
-        _remove(partial)
-        if exc.code == 404:
-            fail("nflverse has no file at %s - check the season." % url)
-        fail("download failed (HTTP %d): %s" % (exc.code, url))
-    except (urllib.error.URLError, OSError) as exc:
-        _remove(partial)
-        reason = getattr(exc, "reason", exc)
-        fail("download failed (%s): %s\nYou can download the file in a browser instead and put "
-             "it in %s." % (reason, url, os.path.dirname(path) or "the current folder"))
-    os.replace(partial, path)
-    return path
-
-
-def _remove(path):
-    try:
-        os.remove(path)
-    except OSError:
-        pass
+def find_ftn(data_dir, season):
+    return local_file(data_dir, f"ftn_charting_{season}.csv", season, True)
 
 
 def open_text(path):
     """Open a .csv or .csv.gz file for csv.reader."""
+    path = os.fspath(path)
     if path.endswith(".gz"):
         return gzip.open(path, "rt", encoding="utf-8-sig", newline="")
     return open(path, encoding="utf-8-sig", newline="")

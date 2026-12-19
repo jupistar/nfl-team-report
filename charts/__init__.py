@@ -1,0 +1,1 @@
+"""Offline NFL report charts."""

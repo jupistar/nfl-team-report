@@ -1,7 +1,11 @@
 # The data comes from nflverse and is never committed
+/datasets/
 *.csv
 *.csv.gz
 *.part
+
+# Local legacy team scripts
+/legacy/
 
 # Report output
 team_report_*.txt

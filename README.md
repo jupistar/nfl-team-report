@@ -1,246 +1,132 @@
-# nfl-team-report
+# NFL reports
 
-Two small Python scripts for looking at one NFL team's offense, built on the free play-by-play
-data from [nflverse](https://github.com/nflverse) and FTN Data's charting of drops, throwaways
-and catchable passes.
+Use Python 3.9 or later. Text reports and data updates use the standard library. The optional scatterplot also uses Matplotlib and Pillow. Run the commands below in this directory. Reports and charts work offline.
 
-- **`nfl_team_report.py`** writes an offense report for one team against the league: how its
-  drives ended, the play that ended each drive that didn't score a touchdown, the drops and
-  catchable passes that weren't caught, and 17 rates shown beside the league figure and the
-  team's rank. It writes two versions, one with aligned columns and one for pasting into a
-  forum post.
-- **`nfl_extract.py`** pulls one team's plays out of the season's play-by-play file into a much
-  smaller CSV you can open in a spreadsheet, with FTN's charting columns added to each play.
+## Where things go
 
-## What you need
-
-Python 3.9 or newer, and nothing else: the scripts use only Python's standard library, so there
-is nothing to install.
-
-- **Windows:** install Python from [python.org](https://www.python.org/downloads/). If `python`
-  isn't found in the commands below, type `py` instead.
-- **Mac:** type `python3` instead of `python`.
-
-To get the scripts, click **Code → Download ZIP** on this page and unzip it. Keep the three
-`.py` files together; both scripts use `nfl_common.py`.
-
-## Getting the data
-
-The data isn't in this repo; it comes from nflverse. The simplest way is to add `--download`
-the first time you run a script, and it fetches what's missing into the data folder. Or
-download the two files yourself and put them in the folder you run from:
-
-| File | Download |
+| Location | Contents |
 |---|---|
-| `play_by_play_2026.csv.gz` (a `.csv` works too) | https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2026.csv.gz |
-| `ftn_charting_2026.csv` | https://github.com/nflverse/nflverse-data/releases/download/ftn_charting/ftn_charting_2026.csv |
+| `update_data.py` and `data/` | The only Python tool that downloads data and validates it before replacement |
+| `datasets/games.csv` | Shared schedule and starters |
+| `datasets/YEAR/` | Play-by-play, roster, PFR snap counts and optional FTN charting, excluded from Git |
+| `nfl_qb_quarters.py` and `qb/` | QB metrics, splits, ranks and comparisons |
+| `nfl_team_report.py`, `nfl_extract.py` and `team/` | Team reports and CSV extracts |
+| `common/` | File locations, input parsing and number formats |
+| `tests/` | Offline checks |
 
-Change 2026 to the season you want. FTN charting starts with the 2022 season, so 2022 is the
-earliest season the scripts can run on.
+The default output root is `temp/nfl` beside `Dev`. Use `--out-dir` to override it. The QB tool takes an output root. The team tools take a destination folder.
 
-nflverse refreshes both files through the season. `--download` only fetches files you don't
-have, so to pick up the latest games, delete the two files first. Get both at the same time:
-a play with no FTN charting counts as having no drop or throwaway charted.
+## Update the data
 
-## Running
+Run after the last game of the week and the stat corrections. Thursday afternoon Eastern leaves time before Thursday night kickoff. Set the minimum complete week with `--through`. Omit it to require the latest fully scored regular-season week on the schedule.
 
-Open a terminal (Command Prompt on Windows, Terminal on a Mac) in the folder with the scripts:
-
-```
-python nfl_team_report.py --team DEN --download
-python nfl_team_report.py --team DEN --weeks 1:5
-python nfl_team_report.py --team KC --weeks 1:3,7 --season 2025
-python nfl_extract.py --team DEN --weeks 6
+```text
+python update_data.py --season 2026 --through 14
+python update_data.py --season 2024 --missing-only
+python update_data.py --season 2025 --missing-only
 ```
 
-Both scripts take the same options:
+For the initial setup, `--missing-only` keeps existing files. Completed historical seasons reuse their existing files by default. Use `--force` to replace them deliberately. Add `--ftn` for team reports. The QB reports require no FTN data.
 
-| Option | Meaning |
+Updates use the [nflverse releases](https://github.com/nflverse/nflverse-data/releases). Files are staged and checked against scheduled games, final scores, end-of-game markers, both teams' plays, QB snaps and roster links. An incomplete target week stops the update. A release can contain parts of the next week. The QB report excludes unfinished weeks by default.
+
+## Quarterback reports
+
+```text
+python nfl_qb_quarters.py --season 2026 --week 14
+python nfl_qb_quarters.py --season 2026 --week 14 --season-to-date
+python nfl_qb_quarters.py --season 2026 --all-weeks --season-to-date
+python nfl_qb_quarters.py --season 2025 --full-season
+```
+
+Without `--week`, a weekly or cumulative run uses the last complete regular-season week. `--all-weeks` generates every weekly report through the cutoff. Adding `--season-to-date` also generates the cumulative report at that cutoff. `--check` prints diagnostics to the console.
+
+| Under the output root | Contents |
 |---|---|
-| `--team` | Required. The team's abbreviation as nflverse writes it: `DEN`, `KC`, `LV`, `LAC`, `LA` (the Rams), `JAX`, `WAS`... |
-| `--weeks` | The weeks to include: `7` for one week, `1:5` for weeks 1 through 5, `1:5,7,9` for a list. Leave it off for every week. |
-| `--season` | The season, e.g. `2025`. Defaults to the current season. |
-| `--data-dir` | The folder holding the data files. Defaults to the current folder. |
-| `--out-dir` | The folder for the output. Defaults to the data folder. |
-| `--include-post` | Include playoff games. Off by default, so you get the regular season only. Playoff weeks are numbered after the regular season: 19 to 22 since 2021. |
-| `--download` | Download any missing data files from nflverse first. |
+| `YEAR/qb/weekly/` | Each week's starters, labeled by week |
+| `YEAR/qb/season/` | Cumulative reports labeled by cutoff week or number of team games |
+| `comparisons/` | QB comparisons labeled by player, years and cutoff |
+| `YEAR/team/TEAM/` | Team reports and extracts |
 
-The output files are named for the season and team, plus the weeks when you choose them:
-`team_report_2026_DEN.txt`, `team_report_2026_DEN_forum.txt` and `play_by_play_2026_DEN.csv`,
-or `team_report_2026_DEN_1-5,7.txt` for `--weeks 1:5,7`.
+Each standard QB report has a separate `_late.txt` companion. It ranks Q2 and Q4 independently, using plays that start between 7:30 and 0:00 inclusive, at any score. N gives the number of eligible plays for that metric. A dash means no qualifying value. An asterisk marks a start inferred from the first dropback.
 
-If `--download` fails on a Mac with a certificate error, run *Install Certificates.command*
-from your Python folder in Applications, or download the files in a browser.
+## Comparing seasons
 
-## The team report
+```text
+python nfl_qb_quarters.py --compare 2024 2025 2026 --qb "Bo Nix" --week 14
+python nfl_qb_quarters.py --compare 2024 2025 2026 --qb "Bo Nix" --games 13
+python nfl_qb_quarters.py --compare 2024 2025 --qb "Bo Nix" --full-season
+```
 
-Two files with the same figures:
+Use a full name or GSIS ID. If no cutoff is specified, the latest complete week shared by all selected seasons is used. `--games` counts the first N games of each team, so an early bye does not reduce its sample. It does not count the quarterback's personal starts. `--full-season` covers Weeks 1–18. Missing or unqualified seasons are marked separately.
 
-- `team_report_<season>_<TEAM>.txt` lines the numbers up in columns. Read it in a fixed-width
-  font, such as Notepad or a code block.
-- `team_report_<season>_<TEAM>_forum.txt` puts one labelled figure per line, so it reads fine in
-  a forum post. Its last line credits the data sources; keep that line when you post.
+## How to read the numbers
 
-Rates are shown to one decimal place (two for EPA and penalties per drive), with halves rounded
-up.
+Weekly tables count the starters. Season totals pool all starts and relief appearances. A passer needs 18 offensive snaps per team game in the window. For a traded QB, the latest team's game count sets the threshold once. Regulation totals and the four quarters exclude overtime, kneels and two-point tries. PFR offensive snap counts determine eligibility independently of those filters.
 
-### What counts as a drive
-
-A drive is one possession, counted when it has at least one run, pass, punt, field goal try,
-kneel-down or spike. A possession with none of those, such as a kickoff returned for a
-touchdown, doesn't count.
-
-### How the drives ended
-
-nflverse's result for each drive:
-
-| Result | Meaning |
+| Metric | Calculation |
 |---|---|
-| Touchdown | The offense scored a touchdown. |
-| Field goal | The drive ended in a made field goal. |
-| Missed field goal | The drive ended in a missed or blocked field goal. The forum version folds these into the field goal line. |
-| Punt | The offense punted. |
-| Turnover | An interception or a lost fumble. |
-| Turnover on downs | The offense went for it on 4th down and failed. |
-| Opp touchdown | The defense scored on the drive, e.g. a pick-six or fumble return. |
-| Safety | The offense gave up a safety. |
-| End of half | Time ran out in the half or the game. |
+| EPA/play | Mean nflfastR QB EPA across eligible plays, including sacks, scrambles and designed QB runs |
+| ANY/A | Passing yards plus 20 per TD, less 45 per interception and sack yards lost, divided by attempts plus sacks |
+| Success rate | Share of plays with positive QB EPA among those with a QB EPA value |
+| CPOE | Mean nflfastR CPOE in percentage points over modeled pass attempts |
+| Total EPA | Sum of QB EPA. Included in cumulative, comparison and late tables |
 
-### The play that ended each non-TD drive
+The standard weekly report retains four tables. Standard tables rank by overall values before rounding. Late and comparison ranks use each split's unrounded values among the same qualifying QBs. Small samples can move a rank substantially.
 
-For each drive that didn't end in a touchdown, the play that decided it:
+## Actual vs. expected ANY/A
 
-- For turnovers (Turnover and Opp touchdown): the interception or lost fumble itself.
-- For punts, field goals, missed field goals and turnovers on downs: the **last 3rd-down snap
-  of the final set of downs**, the play where the drive failed to keep going.
+Run `python -m charts.any_a --season 2026 --week 14`. Omit the week for the last complete week. Add `--qb "Josh Allen"` or a GSIS ID to change the highlight. By default Bo Nix is highlighted when qualified. The PNG goes under `YEAR/qb/charts/` with an `_auto.png` suffix. Use `--out-dir` to change the output root.
 
-Each play is put in the first category below that fits it:
+The chart reads the season inputs plus square transparent team PNGs in `datasets/logos/`, named by nflverse abbreviation (e.g. `DEN.png`, `LA.png`). The local set uses [ESPN logos indexed by nflverse](https://github.com/nflverse/nflverse-pbp/blob/master/teams_colors_logos.csv). Logos identify the player’s latest team. A leader line connects a displaced logo to its true position.
 
-| Category | Meaning |
-|---|---|
-| Interception | The pass was intercepted. |
-| Fumble lost | The offense fumbled and the defense recovered. |
-| Sack | The quarterback was sacked. |
-| QB scramble, short | The quarterback ran on a pass play and didn't reach the line to gain. |
-| Run, short | A designed run that didn't reach the line to gain. |
-| Completion short of the sticks | A completed pass that didn't reach the line to gain. |
-| Incomplete, drop | FTN charted the pass as dropped. |
-| Incomplete, throwaway | FTN charted the pass as thrown away on purpose. |
-| Incomplete, broken up | A defender was credited with defending the pass. |
-| Incomplete, off target | FTN charted the pass as not catchable. |
-| Incomplete, other | Any other incomplete pass. |
+Each defense’s baseline pools attempts and sacks against all passers through the cutoff, excluding the entire game being evaluated. A rematch is a separate game. Expected ANY/A averages those baselines weighted by the QB’s attempts plus sacks in each game. Rank uses actual minus expected before rounding. A standalone chart needs at least two weeks.
 
-Some drives have no deciding play and are listed by name instead:
+## Animated season progression
 
-| Category | Meaning |
-|---|---|
-| End of half, Safety | The drive's result; no single play is picked out. |
-| No 3rd down (*result*) | The final set of downs had no 3rd-down snap, e.g. a field goal on 2nd down just before halftime. |
-| Turnover, other | A turnover drive with no interception or lost fumble on it. |
+Run `python -m charts.series --season 2026 --through 14` for one cumulative PNG per week and a looping GIF in `2026/qb/charts/through_w14/` under the output root. Omit `--through` for the latest complete week. The same `--data-dir`, `--out-dir` and `--qb` options apply. The GIF holds each frame for two seconds and the final frame for four.
 
-The columns split the plays by situation: 1st or 2nd down, 3rd down with 1-3, 4-6 or 7+ yards
-to go, and 4th down. Turnovers can come on any down; every other play in the table is a 3rd
-down. Drives with no deciding play are counted only in the Total column.
+Each QB keeps the same expected ANY/A for the entire animation. Both the opposing defenses and the QB’s game weights use the **full cutoff window**. Only actual ANY/A, sample size, team, qualification and rank advance with each frame. A QB who qualifies early and later drops out still has a reference based on his full window. Week 1 therefore has a retrospective comparison. The benchmark includes games played later in the season. During a bye, a QB’s point stays put while his rank can change.
 
-### Drops and catchable passes not caught
+Both axes stay fixed. The orange guide follows the highlighted QB’s expected value. Where a logo moves for readability, its dot marks the true coordinates.
 
-Every incomplete pass that FTN charted as a drop or as catchable, in game order, with the week,
-the opponent (`vs` at home, `@` away), quarter, down and distance, receiver, air yards (how far
-past the line of scrimmage the ball was thrown; negative is behind it, `?` is unknown) and what
-happened:
+## Publishing QB charts
 
-| Result | Meaning |
-|---|---|
-| Drop | FTN charted the pass as dropped. |
-| Catchable, not caught | FTN charted the pass as catchable (on target and not knocked away), but not as a drop. |
-| , contested | Added when FTN charted the receiver as facing contact at the catch point. |
-| , broken up | Added when a defender was credited with defending the pass. |
-| `*` / "ended the drive" | This was the play that ended the drive, in the table above. |
+The Thursday task validates the specified cutoff with `update_data.py`, then stages a preview from that same cutoff. A failed update stops the pipeline. A failed render leaves earlier previews intact. Publication requires approval for a specific edition.
 
-A line at the end totals the drops and other catchable misses for each receiver.
+### Stage locally
 
-### The team against the league
+From this checkout, run `python -m publishing stage --season 2026 --through 14` with the intended season and week. This step works offline. It computes the weekly ratings once, draws the standalone chart and animation, validates both and prints the preview ID and page path. If Firefox cannot open the network path, copy the entire preview ID folder to the local computer and open its `qb/index.html`. The links work offline.
 
-Terms used below:
+Each preview in `temp/nfl/publication/YEAR/wNN/ID/` contains only that cutoff. A new edition gets a different ID if the content changes. The publisher never copies the report tree, datasets or scratch files into the website.
 
-- **Snap:** a run or pass play with a down. Kneel-downs, spikes and two-point tries are left
-  out.
-- **Early downs:** 1st and 2nd down.
-- **Designed run:** a called run. A quarterback scramble counts as a dropback, not a run.
-- **Dropback:** a called pass play: pass attempts, sacks and scrambles.
-- **Pass attempt:** a throw. Sacks aren't attempts.
-- **EPA (expected points added):** how much the play changed the offense's expected points,
-  from nflverse's model.
-- **Success:** the play's EPA was above zero.
+### Release an approved preview
 
-| Metric | What it measures | Better is |
-|---|---|---|
-| Drives ending in a TD % | Touchdown drives out of all drives. | higher |
-| Avg yards to go on 3rd down | The average distance needed on 3rd-down snaps. | lower |
-| 3rd downs at 7+ to go % | The share of 3rd-down snaps needing 7 or more yards. | lower |
-| 3rd-down conversion % | The share of 3rd-down snaps that picked up a first down. | higher |
-| 3rd & 1-3 %, 3rd & 4-6 %, 3rd & 7+ % | The same conversion rate, split by yards to go. | higher |
-| Early-down run success % | The share of early-down designed runs that were a success. | higher |
-| Early-down run EPA/play | The average EPA of early-down designed runs. | higher |
-| Early-down dropback success % | The share of early-down dropbacks that were a success. | higher |
-| Early-down dropback EPA/play | The average EPA of early-down dropbacks. | higher |
-| Runs of 10+ yds % | The share of designed runs, on any down, gaining 10 or more yards. | higher |
-| Dropbacks gaining 20+ % | The share of dropbacks, on any down, that gained 20 or more yards, not counting sacks and scrambles (they stay in the total). | higher |
-| Sack rate % | Sacks out of dropbacks. | lower |
-| Drop rate % of attempts | FTN-charted drops out of pass attempts. | lower |
-| Throwaway rate % of attempts | FTN-charted throwaways out of pass attempts. | not ranked: a throwaway is often the right call |
-| Accepted off. penalties per drive | Penalties called on the offense and accepted, per drive. Declined and offsetting penalties don't count. Penalties on any play count, not just snaps. | lower |
+From the repository root, substitute the approved season, week and ID. The GitHub repository is public. Keep unapproved previews outside the checkout.
 
-**League** is every offense's counts added together, then the rate taken: the rate across all
-plays in the league, not the average of the 32 team rates. **Rank** 1 is best; teams with the
-same figure share a rank (a team's rank is 1 plus the number of offenses strictly better).
-Every offense with a drive in the chosen weeks is ranked.
+```text
+python -m publishing prepare --season 2026 --through 14 --preview ID
+python -m publishing check
+```
 
-The aligned report ends with the team's sample sizes: 3rd-down snaps, early-down runs and
-dropbacks, pass attempts and drops.
+Prepare updates only `site/public/`. It preserves archived media and regenerates the latest page from the newest cutoff. The same approved edition can be prepared again safely. A different chart for an archived cutoff needs a new URL. For an approved template change, stage again and add `--rebuild-pages` to regenerate HTML, styles and headers without changing archived images.
 
-## The extract
+Review the diff before committing. The Thursday task and Python commands never push or deploy. See [chart hosting](site/README.md) for the release branch and Cloudflare settings.
 
-`nfl_extract.py` writes one row for every play in the team's games, on offense and defense,
-leaving out the game-start, end-of-quarter and end-of-game marker rows. Compared with the
-nflverse file:
+If a release is interrupted, inspect `site/.prepare.lock` and `site/.previous-public`. Confirm no release is active before clearing a stale lock. If `site/public/` is missing, restore the previous directory first. If both exist, verify the current tree and compare against Git before removing either.
 
-- **ID columns are dropped:** any column named `id` or ending in `_id`, and the
-  `drive_play_id_*` columns. `game_id` and `play_id` stay.
-- **Model outputs are rounded:** a number with more than 4 decimal places, or written with an
-  exponent such as `1.5e-05`, is rounded to 4 places, halves away from zero, with trailing zeros
-  dropped. These are EPA, win probability and the like. A result of -0 is written as 0.
-- **FTN's charting columns are added** to the end of each row: play action, motion, blitzers,
-  box count, drops, throwaways and so on, matched on game and play. TRUE and FALSE become 1 and
-  0, and NA becomes blank. A play FTN didn't chart has blank FTN columns.
+## Team reports
 
-nflverse explains every column in its data dictionaries for
-[play-by-play](https://nflreadr.nflverse.com/articles/dictionary_pbp.html) and
-[FTN charting](https://nflreadr.nflverse.com/articles/dictionary_ftn_charting.html).
+```text
+python update_data.py --season 2026 --through 14 --ftn
+python nfl_team_report.py --season 2026 --team DEN --weeks 1:14
+python nfl_extract.py --season 2026 --team DEN --weeks 1:14
+```
 
-## Caveats
+Specify weeks when FTN and play-by-play have different cutoffs. The game coverage check requires at least one matching FTN play per selected game. See [team metrics, flags and data credits](team/README.md).
 
-- **Drops, throwaways and catchable and contested balls are FTN's charting:** a person's
-  judgment about each play. Another charter could call some plays differently.
-- **The league figures and ranks cover only the weeks you choose**, and only the regular season
-  unless you add `--include-post`. A few weeks is a small sample, and one game can move a rate a
-  long way.
-- **With `--include-post`, playoff teams have more games** in the league totals than the rest.
-- **nflverse corrects plays during the season**, so a later run on fresh data can change a
-  number slightly.
+## Checks and credits
 
-## Data credits
+Run `python -m unittest discover -s tests` for offline tests. Use `--help` on each root command for file overrides.
 
-- **Play-by-play:** [nflverse](https://github.com/nflverse/nflverse-data), built with
-  [nflfastR](https://www.nflfastr.com).
-- **FTN charting:** [FTN Data](https://ftnfantasy.com/data) provides its charting through
-  [nflverse](https://github.com/nflverse/nflverse-data/releases/tag/ftn_charting) under the
-  [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) license, which requires the
-  credit **"FTN Data via nflverse"** on anything you publish with it. The forum version of the
-  report already ends with that credit. An extract CSV contains FTN data too, so if you share
-  one, credit it the same way and share it under the same license.
-
-## License
-
-The scripts are under the MIT License; see [LICENSE](LICENSE). It covers the code only, not the
-data, which stays under its owners' terms above.
+The QB reports use nflverse play-by-play built with [nflfastR](https://www.nflfastr.com), schedules, rosters and PFR snap counts. Team reports also use FTN Data via nflverse. The [MIT license](LICENSE) covers the code. Data retains its source terms.

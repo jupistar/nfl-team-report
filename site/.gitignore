@@ -1,0 +1,19 @@
+# Allow only the static site and its deployment configuration.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/wrangler.jsonc
+!/public/
+/public/*
+!/public/_headers
+!/public/_redirects
+!/public/charts.css
+!/public/qb/
+/public/qb/**
+!/public/qb/index.html
+!/public/qb/[0-9][0-9][0-9][0-9]/
+!/public/qb/[0-9][0-9][0-9][0-9]/w[0-9][0-9]/
+!/public/qb/[0-9][0-9][0-9][0-9]/w[0-9][0-9]/index.html
+!/public/qb/[0-9][0-9][0-9][0-9]/w[0-9][0-9]/anya.png
+!/public/qb/[0-9][0-9][0-9][0-9]/w[0-9][0-9]/anya.gif
