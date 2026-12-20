@@ -10,7 +10,7 @@ Review the changes under `site/`. Verify the new images against the approved pre
 
 ## Workers Builds
 
-Create the `publish` branch from the first approved release. Connect the existing GitHub repository in Cloudflare Workers Builds and use these settings.
+Grant the Cloudflare Workers and Pages GitHub App access to `jupistar/nfl-team-report`. A public repository can appear in the picker and build once even when the app cannot receive pushes. If Cloudflare reports a disconnected repository, check the app’s selected repositories on GitHub.
 
 | Setting | Value |
 |---|---|
@@ -21,7 +21,9 @@ Create the `publish` branch from the first approved release. Connect the existin
 | Build command | Leave blank |
 | Deploy command | `npx wrangler@4.160.0 deploy` |
 
-Confirm the hostname is available in the Systemology zone before the first deployment. The Wrangler configuration attaches the custom domain.
+For a new connection, confirm the hostname is free. Wrangler attaches the custom domain. Cloudflare may use the default branch on import. In that case, confirm `main` and `publish` point to the same approved commit before deploying. Then set the production branch to `publish` under Settings → Builds and check that preview builds are off.
+
+Use a dedicated build token. Review its permissions after creation and remove unrelated grants. Limit Workers Routes edits to the `systemology.net` zone.
 
 ## Verify
 
